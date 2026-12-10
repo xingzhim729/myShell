@@ -135,7 +135,7 @@ void run_pipe(const Command cmds[], int n) {
 
     for (int i = 0; i < n; i++) {
         int fd[2] = {-1, -1};
-        if (i < n - 1) {
+        if (i < n - 1) { // 执行最后一个Command不新建管道
             if (pipe(fd) == -1) {
                 perror("pipe");
                 break;
@@ -158,7 +158,8 @@ void run_pipe(const Command cmds[], int n) {
                 }
                 close(prev_read);
             }
-            if (i < n - 1) {
+            // i = n - 1时，执行最后一个指令的子进程只需要从上一个管道中读取，不需要向新管道中写入
+            if (i < n - 1) { 
                 close(fd[0]); // 子进程关闭自己继承的管道缓冲区的读端口，只负责向管道中写入
                 if (dup2(fd[1], STDOUT_FILENO) == -1) {
                     perror("dup2");
@@ -195,7 +196,7 @@ void run_pipe(const Command cmds[], int n) {
             }
             if (i < n - 1) {
                 close(fd[1]); // 父进程必须关闭写端，下游才会收到 EOF
-                prev_read = fd[0];
+                prev_read = fd[0]; // 供下一轮子进程继承该管道的读端
             }
         }
     }
