@@ -8,7 +8,9 @@
 #include <unistd.h>
 
 /**
- * @brief open->dup2->close完成重定向，仅完成
+ * @brief open->dup2->close 完成重定向，仅完成
+ * @param cmd 包含输入/输出重定向信息的命令结构体指针
+ * @return 成功返回 0，打开文件或 dup2 失败返回 -1
  */
 static int apply_redirection(const Command *cmd) {
     if (cmd->in_file != NULL) {
@@ -43,6 +45,10 @@ static int apply_redirection(const Command *cmd) {
     return 0;
 }
 
+/**
+ * @brief 通过 fork + execvp + waitpid 执行单条外部命令（支持重定向）
+ * @param cmd 待执行的命令结构体指针
+ */
 void run_external(const Command *cmd) {
     pid_t pid = fork();
     if (pid == -1) {
@@ -77,6 +83,7 @@ void run_external(const Command *cmd) {
 
 /**
  * @brief 执行内部命令和外部命令
+ * @param cmd 待执行的单条命令结构体指针
  */
 void run_command(const Command *cmd) {
     if (cmd->argc == 0) return;
@@ -116,7 +123,7 @@ void run_command(const Command *cmd) {
 /**
  * @brief      执行单条命令或多重管道命令
  * @param cmds 已解析好的命令数组
- * @param n    命令条数（由 parse_pipe 返回，n >= 1）
+ * @param n    命令条数（由 parse_pipe 返回，n>=1）
  */
 void run_pipe(const Command cmds[], int n) {
     if (n <= 0) return;
@@ -135,14 +142,14 @@ void run_pipe(const Command cmds[], int n) {
 
     for (int i = 0; i < n; i++) {
         int fd[2] = {-1, -1};
-        if (i < n - 1) { // 执行最后一个Command不新建管道
+        if (i < n - 1) { // 执行最后一个 Command 不新建管道
             if (pipe(fd) == -1) {
                 perror("pipe");
                 break;
             }
         }
 
-        pid_t pid = fork(); // 主进程pipe创建的管道读写端引用数量加1
+        pid_t pid = fork(); // 主进程 pipe 创建的管道读写端引用数量加 1
         if (pid == -1) {
             perror("fork");
             if (fd[0] != -1) close(fd[0]);
@@ -152,13 +159,13 @@ void run_pipe(const Command cmds[], int n) {
 
         if (pid == 0) { // 子进程
             if (prev_read != -1) {
-                if (dup2(prev_read, STDIN_FILENO) == -1) { // 将上一个缓冲区的读端口复制到stdin
+                if (dup2(prev_read, STDIN_FILENO) == -1) { // 将上一个缓冲区的读端口复制到 stdin
                     perror("dup2");
                     _exit(EXIT_FAILURE);
                 }
                 close(prev_read);
             }
-            // i = n - 1时，执行最后一个指令的子进程只需要从上一个管道中读取，不需要向新管道中写入
+            // i = n - 1 时，执行最后一个指令的子进程只需要从上一个管道中读取，不需要向新管道中写入
             if (i < n - 1) { 
                 close(fd[0]); // 子进程关闭自己继承的管道缓冲区的读端口，只负责向管道中写入
                 if (dup2(fd[1], STDOUT_FILENO) == -1) {

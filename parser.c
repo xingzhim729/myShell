@@ -4,7 +4,10 @@
 #include <stdio.h>
 
 /**
- * @brief 将readline读取的输入按空白字符拆分成指令和参数
+ * @brief 将 readline 读取的输入按空白字符拆分成指令和参数
+ * @param line 待解析的单条命令行字符串（会被原地切分修改）
+ * @param cmd  输出参数，存放解析得到的参数列表与重定向信息
+ * @return 成功返回参数个数 argc（空段返回 0），重定向语法错误返回 -1
  */
 int parse_command(char *line, Command *cmd) {
     cmd->argc = 0;
@@ -48,7 +51,10 @@ int parse_command(char *line, Command *cmd) {
 }
 
 /**
- * @brief 按 '|' 切分整行管道命令，并逐段调用 parse_command 填入 cmds[]
+ * @brief 按 '|'切分整行管道命令，并逐段调用 parse_command 填入 cmds[]
+ * @param line     待解析的完整命令行字符串（会被原地切分修改）
+ * @param cmds     输出参数，存放切分并解析后的命令数组
+ * @param max_cmds 命令数组cmds的最大容量
  * @return >0 表示解析出的命令条数 n；0 表示空行；-1 表示语法错误或超出 max_cmds
  */
 int parse_pipe(char *line, Command cmds[], int max_cmds) {

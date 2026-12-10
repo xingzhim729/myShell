@@ -38,7 +38,11 @@ void get_prompt(void) {
 }
 
 /**
- * @brief 如果是最新shell，通过readline输出为红色；如果是旧shell，通过printf输出为蓝色
+ * @brief 如果是最新 shell，输出为红色；如果是旧 shell，输出为蓝色
+ * @param out          存放拼接后提示符的输出缓冲区
+ * @param s            输出缓冲区大小
+ * @param is_current   是否为当前活跃提示符（非 0 为红色，0 为蓝色）
+ * @param for_readline 是否供 readline 使用（非 0 时用 \001/\002 包裹颜色转义序列）
  */
 void build_prompt(char *out, size_t s, int is_current, int for_readline) {
     const char *c_path = is_current ? "\033[31m" : "\033[94m"; // 新红旧蓝
@@ -58,6 +62,7 @@ void build_prompt(char *out, size_t s, int is_current, int for_readline) {
 
 /**
  * @brief 用户按下回车之后，将上一行重新绘制为蓝色
+ * @param line 用户刚刚输入的命令行字符串
  */
 void redraw_old_prompt(const char *line) {
     char prompt_old[PATH_MAX + 512];

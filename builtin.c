@@ -10,11 +10,19 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/**
+ * @brief 打印 shell 基本使用帮助信息
+ */
 static void help(void) {
     printf("command [-arguments] [...]\n");
     printf("type 'exit' to exit\n");
 }
 
+/**
+ * @brief 实现内置 cd 命令，切换当前工作目录（支持 ~ 和 ~/ 路径展开）
+ * @param argc 参数个数
+ * @param argv 参数数组，argv[1] 为目标目录路径
+ */
 static void builtin_cd(int argc, char * const argv[]) {
     if (argc > 2) { // cd abc def
         fprintf(stderr, "usage: cd /path/to/target/dir\n");
@@ -55,6 +63,11 @@ static void builtin_cd(int argc, char * const argv[]) {
     }
 }
 
+/**
+ * @brief 实现内置 del 命令，删除当前目录下的指定文件列表
+ * @param argc 参数个数
+ * @param argv 参数数组，argv[1..argc-1] 为待删除的文件名列表
+ */
 static void builtin_del(int argc, char * const argv[]) {
     if (argc < 2) {
         fprintf(stderr, "usage: del file1 [file2 ...]\n");
@@ -88,7 +101,10 @@ static void builtin_del(int argc, char * const argv[]) {
 }
 
 /**
- * @brief move跨文件系统时采用读出、写入、删除的方式兜底
+ * @brief move 跨文件系统时采用读出、写入、删除的方式兜底
+ * @param src 源文件路径（仅支持普通文件）
+ * @param dst 目标文件路径
+ * @return 成功返回 0，失败返回 -1 并设置 errno
  */
 static int copy_and_unlink(const char *src, const char *dst) {
     struct stat st;
@@ -133,6 +149,9 @@ static int copy_and_unlink(const char *src, const char *dst) {
 
 /**
  * @brief 从被移动文件的路径中提取文件名，同时兼容路径末尾为'/'的情况
+ * @param path 源路径字符串
+ * @param out  存放提取结果的输出缓冲区
+ * @param size 输出缓冲区大小
  */
 static void get_basename(const char *path, char *out, size_t size) {
     size_t len = strlen(path);
@@ -148,6 +167,11 @@ static void get_basename(const char *path, char *out, size_t size) {
     out[blen] = '\0';
 }
 
+/**
+ * @brief 实现内置 move 命令，支持文件/目录重命名、移动到目录及跨分区普通文件移动
+ * @param argc 参数个数
+ * @param argv 参数数组，argv[1..argc-2] 为源路径，argv[argc-1] 为目标路径
+ */
 static void builtin_move(int argc, char * const argv[]) {
     if (argc < 3) {
         fprintf(stderr, "usage: move <src>... <dst>\n");
@@ -197,6 +221,8 @@ static void builtin_move(int argc, char * const argv[]) {
 
 /**
  * @brief 判断命令名是否为内置命令
+ * @param name 待检查的命令名称
+ * @return 为内置命令返回 true，否则返回 false
  */
 bool is_builtin(const char *name) {
     if (name == NULL) return false;
@@ -209,6 +235,8 @@ bool is_builtin(const char *name) {
 
 /**
  * @brief 执行内置命令（调用前应通过 is_builtin 确认）
+ * @param argc 参数个数
+ * @param argv 参数数组，argv[0] 为内置命令名
  */
 void run_builtin(int argc, char * const argv[]) {
     if (argc == 0) return;
