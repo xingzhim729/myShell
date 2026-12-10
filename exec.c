@@ -112,3 +112,105 @@ void run_command(const Command *cmd) {
         run_external(cmd);
     }
 }
+
+/**
+ * @brief      执行单条命令或多重管道命令
+ * @param cmds 已解析好的命令数组
+ * @param n    命令条数（由 parse_pipe 返回，n >= 1）
+ */
+void run_pipe(const Command cmds[], int n) {
+    if (n <= 0) return;
+    if (n == 1) {
+        run_command(&cmds[0]);
+        return;
+    }
+    if (n > MAX_CMDS) {
+        fprintf(stderr, "pipe: too many commands (max %d)\n", MAX_CMDS);
+        return;
+    }
+
+    pid_t pids[MAX_CMDS];
+    int launched = 0;
+    int prev_read = -1;
+
+    for (int i = 0; i < n; i++) {
+        int fd[2] = {-1, -1};
+        if (i < n - 1) {
+            if (pipe(fd) == -1) {
+                perror("pipe");
+                break;
+            }
+        }
+
+        pid_t pid = fork(); // 主进程pipe创建的管道读写端引用数量加1
+        if (pid == -1) {
+            perror("fork");
+            if (fd[0] != -1) close(fd[0]);
+            if (fd[1] != -1) close(fd[1]);
+            break;
+        }
+
+        if (pid == 0) { // 子进程
+            if (prev_read != -1) {
+                if (dup2(prev_read, STDIN_FILENO) == -1) { // 将上一个缓冲区的读端口复制到stdin
+                    perror("dup2");
+                    _exit(EXIT_FAILURE);
+                }
+                close(prev_read);
+            }
+            if (i < n - 1) {
+                close(fd[0]); // 子进程关闭自己继承的管道缓冲区的读端口，只负责向管道中写入
+                if (dup2(fd[1], STDOUT_FILENO) == -1) {
+                    perror("dup2");
+                    _exit(EXIT_FAILURE);
+                }
+                close(fd[1]);
+            }
+
+            if (cmds[i].in_file != NULL || cmds[i].out_file != NULL) {
+                if (apply_redirection(&cmds[i]) == -1) {
+                    _exit(EXIT_FAILURE);
+                }
+            }
+
+            if (is_builtin(cmds[i].argv[0])) {
+                run_builtin(cmds[i].argc, cmds[i].argv);
+                fflush(stdout);
+                _exit(EXIT_SUCCESS);
+            }
+
+            execvp(cmds[i].argv[0], cmds[i].argv);
+            if (errno == ENOENT) {
+                fprintf(stderr, "%s: command not found\n", cmds[i].argv[0]);
+                _exit(127);
+            } else {
+                perror(cmds[i].argv[0]);
+                _exit(126);
+            }
+        } else { // 父进程
+            pids[launched++] = pid;
+            if (prev_read != -1) {
+                close(prev_read);
+                prev_read = -1;
+            }
+            if (i < n - 1) {
+                close(fd[1]); // 父进程必须关闭写端，下游才会收到 EOF
+                prev_read = fd[0];
+            }
+        }
+    }
+
+    if (prev_read != -1) {
+        close(prev_read);
+    }
+
+    for (int i = 0; i < launched; i++) {
+        int status;
+        while (waitpid(pids[i], &status, 0) == -1) {
+            if (errno != EINTR) {
+                perror("waitpid");
+                break;
+            }
+        }
+    }
+}

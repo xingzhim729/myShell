@@ -46,3 +46,51 @@ int parse_command(char *line, Command *cmd) {
     cmd->argv[cmd->argc] = NULL;
     return cmd->argc;
 }
+
+/**
+ * @brief 按 '|' 切分整行管道命令，并逐段调用 parse_command 填入 cmds[]
+ * @return >0 表示解析出的命令条数 n；0 表示空行；-1 表示语法错误或超出 max_cmds
+ */
+int parse_pipe(char *line, Command cmds[], int max_cmds) {
+    char *cur = line;
+    while (*cur == ' ' || *cur == '\t' || *cur == '\r' || *cur == '\n') {
+        cur++;
+    }
+    if (*cur == '\0') {
+        return 0;
+    }
+
+    int count = 0;
+    while (1) {
+        if (count >= max_cmds) {
+            fprintf(stderr, "pipe: too many commands (max %d)\n", max_cmds);
+            return -1;
+        }
+
+        char *bar = strchr(cur, '|');
+        if (bar != NULL) {
+            *bar = '\0';
+        }
+
+        int ret = parse_command(cur, &cmds[count]);
+        if (ret == -1) {
+            return -1;
+        }
+        if (ret == 0) {
+            if (bar != NULL || count > 0) {
+                fprintf(stderr, "syntax error near '|'\n");
+            } else {
+                fprintf(stderr, "syntax error: missing command\n");
+            }
+            return -1;
+        }
+        count++;
+
+        if (bar == NULL) {
+            break;
+        }
+        cur = bar + 1;
+    }
+
+    return count;
+}

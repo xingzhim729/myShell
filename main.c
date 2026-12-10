@@ -8,7 +8,7 @@
 
 int main(void) {
     char prompt[PATH_MAX + 512];
-    Command cmd;
+    Command cmds[MAX_CMDS];
 
     while (1) {
         get_prompt();
@@ -22,8 +22,9 @@ int main(void) {
         if (*line) add_history(line);
         redraw_old_prompt(line);
 
-        if (parse_command(line, &cmd) > 0) {
-            run_command(&cmd);
+        int n = parse_pipe(line, cmds, MAX_CMDS);
+        if (n > 0) {
+            run_pipe(cmds, n);
         }
 
         free(line);
