@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 /**
- * @brief open->dup2->close 完成重定向，仅完成
+ * @brief open->dup2->close 完成重定向
  * @param cmd 包含输入/输出重定向信息的命令结构体指针
  * @return 成功返回 0，打开文件或 dup2 失败返回 -1
  */
